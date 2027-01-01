@@ -70,10 +70,19 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 """
     await update.message.reply_text(help_text, parse_mode="HTML")
 
+async def request_file(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Explain the next step without treating a command as an upload."""
+    if update.message.text.split()[0].split("@")[0].lower() == "/convert":
+        prompt = "Send a PNG as a document, then choose Convert."
+    else:
+        prompt = "Send a PNG, JPEG or PDF as a document, then choose Compress."
+    await update.message.reply_text(prompt)
+    return ConversationHandler.END
+
 async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle the user sending a document."""
-    file = await context.bot.get_file(update.message.document)
-    filename = update.message.document.file_name
+    document = update.message.document
+    filename = document.file_name or ""
     ext = os.path.splitext(filename)[1].lower()
     
     if ext not in SUPPORTED_EXTENSIONS:
@@ -83,12 +92,12 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return ConversationHandler.END
     
     # Store file info in context
-    context.user_data['file_id'] = file.file_id
+    context.user_data['file_id'] = document.file_id
     context.user_data['filename'] = filename
     context.user_data['extension'] = ext
     
     # Ask what to do with the file
-    reply_keyboard = [["Compress", "Convert"]]
+    reply_keyboard = [["Compress", "Convert"]] if ext == ".png" else [["Compress"]]
     markup = ReplyKeyboardMarkup(reply_keyboard, one_time_keyboard=True)
     
     await update.message.reply_text(
@@ -299,8 +308,8 @@ def main() -> None:
     conv_handler = ConversationHandler(
         entry_points=[
             MessageHandler(filters.Document.ALL, handle_document),
-            CommandHandler("compress", handle_document),
-            CommandHandler("convert", handle_document)
+            CommandHandler("compress", request_file),
+            CommandHandler("convert", request_file)
         ],
         states={
             SELECTING_ACTION: [
