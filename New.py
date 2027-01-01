@@ -23,13 +23,13 @@ import fitz  # PyMuPDF
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", level=logging.INFO
 )
+# Telegram request URLs contain the bot token.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 # Define states for conversation
 SELECT_COMPRESSION, SELECT_CONVERSION = range(2)
 
-# Bot token from BotFather
-TOKEN = "TOKEN_Bot"
 
 # Supported file types
 SUPPORTED_TYPES = [".png", ".jpg", ".jpeg", ".pdf"]
@@ -214,8 +214,10 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 
 def main() -> None:
     """Start the bot."""
-    # Create the Application and pass it your bot's token.
-    application = Application.builder().token(TOKEN).build()
+    token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    if not token:
+        raise SystemExit("Set TELEGRAM_BOT_TOKEN before starting the bot.")
+    application = Application.builder().token(token).build()
 
     # Add conversation handler with the states
     conv_handler = ConversationHandler(
