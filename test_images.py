@@ -31,3 +31,25 @@ class ImageTests(unittest.IsolatedAsyncioTestCase):
         Image.new("RGB", (8, 8)).save(data, "PNG")
         with self.assertRaisesRegex(ValueError, "filename"):
             await compress_image(data.getvalue(), ".jpeg", "low")
+
+    async def test_png_preserves_transparency_and_skips_quality_prompt(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock, patch
+
+        from telegram.ext import ConversationHandler
+        from main import select_action
+
+        upload = BytesIO()
+        original = Image.new("RGBA", (5, 8), (20, 100, 190, 70))
+        original.save(upload, "PNG")
+        result = await compress_image(upload.getvalue(), ".png", "lossless")
+        with Image.open(result) as decoded:
+            self.assertEqual(original.tobytes(), decoded.tobytes())
+
+        message = AsyncMock()
+        message.text = "Compress"
+        context = SimpleNamespace(user_data={"extension": ".png"})
+        with patch("main.compress_file") as process:
+            state = await select_action(SimpleNamespace(message=message), context)
+        process.assert_awaited_once()
+        self.assertEqual(state, ConversationHandler.END)

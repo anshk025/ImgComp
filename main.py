@@ -54,7 +54,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 <b>How to use:</b>
 1. Send me a file (PNG/JPG/JPEG/PDF)
 2. I'll ask what you want to do with it
-3. For compression, select the desired level
+3. Choose a compression level for JPEG or PDF. PNG optimization is lossless.
 
 <b>Commands:</b>
 /start - Start the bot
@@ -112,6 +112,15 @@ async def select_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
     user_choice = update.message.text.lower()
     
     if user_choice == "compress":
+        if context.user_data["extension"] == ".png":
+            context.user_data["compression_level"] = "lossless"
+            await update.message.reply_text(
+                "Optimizing PNG without changing pixel values...",
+                reply_markup=ReplyKeyboardRemove(),
+            )
+            await compress_file(update, context)
+            return ConversationHandler.END
+
         # Show compression level options
         markup = ReplyKeyboardMarkup(
             [COMPRESSION_LEVELS], one_time_keyboard=True, resize_keyboard=True
