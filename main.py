@@ -186,11 +186,18 @@ async def compress_file(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             )
             output_filename = f"compressed_{filename}"
         
-        # Send the compressed file back
+        original = len(file_bytes)
+        size = output_bytes.getbuffer().nbytes
+        if size >= original:
+            await update.message.reply_text(
+                "Your original file is already as small or smaller. Keep the original."
+            )
+            return
+        saved = original - size
         await update.message.reply_document(
             document=output_bytes,
             filename=output_filename,
-            caption=f"Here's your {compression_level} compressed file!"
+            caption=f"Saved {saved:,} bytes ({saved / original:.1%})."
         )
     except Exception as e:
         logger.error("Error during compression (%s)", type(e).__name__)
