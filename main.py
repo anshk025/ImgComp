@@ -147,7 +147,13 @@ async def select_action(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
 
 async def select_compression(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Handle the selected compression level and process the file."""
-    compression_level = update.message.text.lower()
+    compression_level = update.message.text.strip().lower()
+    if compression_level not in {level.lower() for level in COMPRESSION_LEVELS}:
+        await update.message.reply_text(
+            "Choose Low, Medium, High or Extreme.",
+            reply_markup=ReplyKeyboardMarkup([COMPRESSION_LEVELS], one_time_keyboard=True),
+        )
+        return SELECTING_COMPRESSION
     context.user_data['compression_level'] = compression_level
     
     await update.message.reply_text(
@@ -166,15 +172,9 @@ async def compress_file(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     ext = context.user_data['extension']
     compression_level = context.user_data['compression_level']
     
-    # Get the file
-    file = await context.bot.get_file(file_id)
-    file_bytes = await file.download_as_bytearray()
-    
-    with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as temp_input:
-        temp_input.write(file_bytes)
-        temp_input_path = temp_input.name
-    
     try:
+        file = await context.bot.get_file(file_id)
+        file_bytes = await file.download_as_bytearray()
         if ext in ['.png', '.jpg', '.jpeg']:
             output_bytes = await compress_image(
                 file_bytes, ext, compression_level
@@ -193,13 +193,10 @@ async def compress_file(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
             caption=f"Here's your {compression_level} compressed file!"
         )
     except Exception as e:
-        logger.error(f"Error during compression: {e}")
+        logger.error("Error during compression (%s)", type(e).__name__)
         await update.message.reply_text(
             "❌ An error occurred during compression. Please try again."
         )
-    finally:
-        if os.path.exists(temp_input_path):
-            os.unlink(temp_input_path)
 
 async def compress_image(image_bytes: bytes, ext: str, level: str) -> BytesIO:
     """Compress an image with the specified level."""
@@ -269,11 +266,9 @@ async def convert_png_to_pdf(update: Update, context: ContextTypes.DEFAULT_TYPE)
     file_id = context.user_data['file_id']
     filename = context.user_data['filename']
     
-    # Get the file
-    file = await context.bot.get_file(file_id)
-    file_bytes = await file.download_as_bytearray()
-    
     try:
+        file = await context.bot.get_file(file_id)
+        file_bytes = await file.download_as_bytearray()
         pdf_bytes = img2pdf.convert(bytes(file_bytes))
         
         output_filename = os.path.splitext(filename)[0] + '.pdf'
@@ -284,7 +279,7 @@ async def convert_png_to_pdf(update: Update, context: ContextTypes.DEFAULT_TYPE)
             caption="Here's your converted PDF file!"
         )
     except Exception as e:
-        logger.error(f"Error during conversion: {e}")
+        logger.error("Error during conversion (%s)", type(e).__name__)
         await update.message.reply_text(
             "❌ An error occurred during conversion. Please try again."
         )
