@@ -265,8 +265,7 @@ async def convert_png_to_pdf(update: Update, context: ContextTypes.DEFAULT_TYPE)
     file_bytes = await file.download_as_bytearray()
     
     try:
-        img = Image.open(BytesIO(file_bytes))
-        pdf_bytes = img2pdf.convert(img.filename)
+        pdf_bytes = img2pdf.convert(bytes(file_bytes))
         
         output_filename = os.path.splitext(filename)[0] + '.pdf'
         
