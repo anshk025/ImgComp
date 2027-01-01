@@ -9,7 +9,7 @@ from telegram.ext import (
     ConversationHandler,
     filters
 )
-from PIL import Image
+from PIL import Image, ImageOps
 from io import BytesIO
 import tempfile
 import subprocess
@@ -207,16 +207,19 @@ async def compress_image(image_bytes: bytes, ext: str, level: str) -> BytesIO:
         'extreme': 30
     }
     
-    img = Image.open(BytesIO(image_bytes))
-    
-    # For PNG, we can optimize
-    if ext == '.png':
-        output = BytesIO()
-        img.save(output, format='PNG', optimize=True, quality=quality_map[level])
-    else:
-        output = BytesIO()
-        img.save(output, format='JPEG', quality=quality_map[level])
-    
+    output = BytesIO()
+    with Image.open(BytesIO(image_bytes)) as source:
+        expected = "PNG" if ext == ".png" else "JPEG"
+        if source.format != expected:
+            raise ValueError("Image content does not match the filename")
+        if getattr(source, "is_animated", False):
+            raise ValueError("Animated images cannot be compressed as still images")
+        image = ImageOps.exif_transpose(source)
+        if expected == "PNG":
+            image.save(output, format="PNG", optimize=True)
+        else:
+            image.save(output, format="JPEG", quality=quality_map[level])
+
     output.seek(0)
     return output
 
