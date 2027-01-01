@@ -232,37 +232,27 @@ async def compress_pdf(pdf_bytes: bytes, level: str) -> BytesIO:
         'extreme': ['-dPDFSETTINGS=/screen']
     }
     
-    with tempfile.NamedTemporaryFile(delete=False, suffix='.pdf') as temp_input:
-        temp_input.write(pdf_bytes)
-        temp_input_path = temp_input.name
-    
-    temp_output_path = temp_input_path.replace('.pdf', '_compressed.pdf')
-    
-    try:
-        gs_command = [
-            'gs',
-            '-sDEVICE=pdfwrite',
-            '-dNOPAUSE',
-            '-dBATCH',
-            '-dQUIET',
-            '-dCompatibilityLevel=1.4',
-            *compression_map[level],
-            f'-sOutputFile={temp_output_path}',
-            temp_input_path
-        ]
-        
-        subprocess.run(gs_command, check=True)
-        
-        with open(temp_output_path, 'rb') as f:
-            output_bytes = BytesIO(f.read())
-        
-        output_bytes.seek(0)
-        return output_bytes
-    finally:
-        if os.path.exists(temp_input_path):
-            os.unlink(temp_input_path)
-        if os.path.exists(temp_output_path):
-            os.unlink(temp_output_path)
+    with tempfile.TemporaryDirectory() as directory:
+        source = os.path.join(directory, "input.pdf")
+        destination = os.path.join(directory, "output.pdf")
+        with open(source, "wb") as stream:
+            stream.write(pdf_bytes)
+        subprocess.run(
+            [
+                "gs", "-dSAFER", "-sDEVICE=pdfwrite", "-dNOPAUSE", "-dBATCH",
+                "-dQUIET", "-dCompatibilityLevel=1.4", *compression_map[level],
+                f"-sOutputFile={destination}", source,
+            ],
+            check=True,
+            timeout=60,
+            stdin=subprocess.DEVNULL,
+        )
+        with open(destination, "rb") as stream:
+            result = stream.read()
+        if not result.startswith(b"%PDF-"):
+            raise ValueError("Ghostscript did not produce a PDF")
+        return BytesIO(result)
+
 
 async def convert_png_to_pdf(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Convert PNG to PDF."""
